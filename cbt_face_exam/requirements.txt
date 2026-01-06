@@ -1,0 +1,4 @@
+django 
+numpy 
+opencv-python 
+face-recognition
