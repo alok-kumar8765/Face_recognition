@@ -15,7 +15,7 @@ def register_candidate(request):
 
             if encoding is None:
                 candidate.delete()
-                return render(request, 'register.html', {
+                return render(request, 'candidates/register.html', {
                     'form': form,
                     'error': 'Exactly ONE clear face must be visible'
                 })
