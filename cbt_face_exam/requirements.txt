@@ -3,3 +3,5 @@ numpy
 opencv-python 
 face-recognition
 pillow
+scipy
+django-extensions
