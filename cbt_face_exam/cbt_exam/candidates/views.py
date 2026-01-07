@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from .forms import CandidateRegistrationForm
 from .face_utils import get_face_encoding
+from django.http import HttpResponse
 
 def register_candidate(request):
     if request.method == 'POST':
@@ -27,4 +28,7 @@ def register_candidate(request):
     else:
         form = CandidateRegistrationForm()
 
-    return render(request, 'register.html', {'form': form})
+    return render(request, 'candidates/register.html', {'form': form})
+
+def register_success(request):
+    return render(request, 'candidates/register_success.html')
