@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Secure Exam Login</title>
+</head>
+<body>
+{% load static %}
+<link rel="stylesheet" href="{% static 'exam/style.css' %}">
+<div class="container">
+<h2>Face + Liveness Verification</h2>
+
+<video id="video" autoplay width="320"></video>
+<p id="status">Blink and turn your head</p>
+
+<script>
+let video = document.getElementById('video');
+let state = {
+  blink: { counter: 0, blinks: 0 },
+  head: { center_x: null, moved_left: false, moved_right: false }
+};
+
+navigator.mediaDevices.getUserMedia({ video: true })
+  .then(stream => video.srcObject = stream);
+
+setInterval(() => {
+  let canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 240;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  let image = canvas.toDataURL('image/jpeg');
+
+  fetch('/exam/face-liveness/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      reg_id: prompt("Enter Registration ID"),
+      image: image,
+      state: state
+    })
+  })
+  .then(r => r.json())
+  .then(d => {
+    state = d.state || state;
+    document.getElementById('status').innerText = d.message;
+  });
+}, 1000);
+</script>
+</div>
+</body>
+</html>

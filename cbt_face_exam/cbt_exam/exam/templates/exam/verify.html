@@ -4,7 +4,9 @@
     <title>Exam Face Verification</title>
 </head>
 <body>
-
+{% load static %}
+<link rel="stylesheet" href="{% static 'exam/style.css' %}">
+<div class="container">
 <h2>Face Verification</h2>
 
 <label>Registration ID:</label>
@@ -50,6 +52,6 @@ function capture() {
     });
 }
 </script>
-
+</div>
 </body>
 </html>

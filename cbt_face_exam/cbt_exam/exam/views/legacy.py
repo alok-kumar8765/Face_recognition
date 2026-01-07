@@ -8,7 +8,6 @@ import pickle
 import numpy as np
 import cv2
 import face_recognition
-
 from candidates.models import Candidate
 
 
@@ -36,7 +35,9 @@ def verify_face(request):
     try:
         data = json.loads(request.body)
         reg_id = data.get('reg_id')
-        image_data = data.get('image')
+        image_data = data.get('image')   
+        
+
     except Exception:
         return JsonResponse({'message': 'Invalid data format'}, status=400)
 
@@ -58,6 +59,7 @@ def verify_face(request):
         return JsonResponse({'message': 'Image decode failed'}, status=400)
 
     rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    
     encodings = face_recognition.face_encodings(rgb_frame)
 
     if len(encodings) != 1:

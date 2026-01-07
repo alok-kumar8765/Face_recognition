@@ -1,3 +1,14 @@
+
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Face Verification</title>
+</head>
+<body>
+{% load static %}
+<link rel="stylesheet" href="{% static 'exam/style.css' %}">
+<div class="container">
 <h2>Candidate Registration</h2>
 
 {% if error %}
@@ -9,3 +20,7 @@
     {{ form.as_p }}
     <button type="submit">Register</button>
 </form>
+</div>
+</body>
+
+</html>
