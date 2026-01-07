@@ -1,15 +1,24 @@
-import pickle
 import face_recognition
+import numpy as np
 
-THRESHOLD = 0.6
+# Relaxed threshold for CBT environments
+FACE_MATCH_THRESHOLD = 0.65
+
 
 def match_face(rgb_frame, stored_encoding):
+
     encodings = face_recognition.face_encodings(rgb_frame)
+
+    # ❌ No face or multiple faces
     if len(encodings) != 1:
         return False, None
 
+    live_encoding = encodings[0]
+
     distance = face_recognition.face_distance(
-        [stored_encoding], encodings[0]
+        [stored_encoding], live_encoding
     )[0]
 
-    return distance <= THRESHOLD, distance
+    success = distance <= FACE_MATCH_THRESHOLD
+
+    return success, distance

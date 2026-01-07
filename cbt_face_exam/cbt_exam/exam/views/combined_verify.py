@@ -1,6 +1,9 @@
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import render
+
 import json, pickle, cv2
+import numpy as np
 
 from candidates.models import Candidate
 from exam.services.image_decoder import decode_base64_image
@@ -9,8 +12,37 @@ from exam.liveness.blink import detect_blink
 from exam.liveness.head_move import detect_head_movement
 
 
+def convert_state(obj):
+    """
+    Recursively convert NumPy types to native Python types for JSON serialization
+    """
+    if isinstance(obj, dict):
+        return {k: convert_state(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_state(i) for i in obj]
+    elif isinstance(obj, (np.integer, int)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, float)):
+        return float(obj)
+    elif isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    elif obj is None:
+        return None
+    else:
+        return obj
+
+
 @csrf_exempt
 def face_with_liveness(request):
+    # ----------------------------
+    # GET: Render UI
+    # ----------------------------
+    if request.method == 'GET':
+        return render(request, 'exam/face_with_liveness.html')
+
+    # ----------------------------
+    # POST: Verify Liveness + Face
+    # ----------------------------
     if request.method != 'POST':
         return JsonResponse({'error': 'POST request required'}, status=400)
 
@@ -18,6 +50,7 @@ def face_with_liveness(request):
         data = json.loads(request.body)
         reg_id = data.get('reg_id')
         image_data = data.get('image')
+        state = data.get('state')
     except Exception:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -29,58 +62,73 @@ def face_with_liveness(request):
     except Candidate.DoesNotExist:
         return JsonResponse({'error': 'Invalid registration ID'}, status=404)
 
+    # Decode base64 image to OpenCV frame
     frame = decode_base64_image(image_data)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
     # ----------------------------
-    # LIVENESS STATE (SEPARATE)
+    # Default State
     # ----------------------------
-    state = data.get('state', {
-        'blink': {'counter': 0, 'blinks': 0},
-        'head': {
-            'center_x': None,
-            'moved_left': False,
-            'moved_right': False
+    if not state:
+        state = {
+            'blink': {'done': False, 'counter': 0, 'blinks': 0},
+            'head': {'done': False, 'center_x': None, 'moved_left': False, 'moved_right': False}
         }
-    })
 
     # ----------------------------
-    # BLINK DETECTION
+    # STEP 1: BLINK DETECTION
     # ----------------------------
-    blink_ok, blink_state = detect_blink(rgb, state['blink'])
-    state['blink'] = blink_state
-
-    if not blink_ok:
+    if not state['blink']['done']:
+        blink_ok, blink_state = detect_blink(rgb, state['blink'])
+        state['blink'].update(blink_state)
+        if blink_ok:
+            state['blink']['done'] = True
+            return JsonResponse({
+                'step': 'blink',
+                'message': '✅ Blink detected. Now turn your head left and right',
+                'state': convert_state(state)
+            })
         return JsonResponse({
-            'message': 'Please blink your eyes',
-            'liveness': False,
-            'state': state
+            'step': 'blink',
+            'message': '👀 Please blink your eyes',
+            'state': convert_state(state)
         })
 
     # ----------------------------
-    # HEAD MOVEMENT DETECTION
+    # STEP 2: HEAD MOVEMENT
     # ----------------------------
-    head_ok, head_state = detect_head_movement(rgb, state['head'])
-    state['head'] = head_state
-
-    if not head_ok:
+    if not state['head']['done']:
+        head_ok, head_state = detect_head_movement(rgb, state['head'])
+        state['head'].update(head_state)
+        if head_ok:
+            state['head']['done'] = True
+            return JsonResponse({
+                'step': 'head',
+                'message': '✅ Head movement detected. Verifying face…',
+                'state': convert_state(state)
+            })
         return JsonResponse({
-            'message': 'Please turn your head left and right',
-            'liveness': False,
-            'state': state
+            'step': 'head',
+            'message': '↔️ Turn your head LEFT then RIGHT',
+            'state': convert_state(state)
         })
 
     # ----------------------------
-    # FACE MATCHING (ONLY AFTER LIVENESS)
+    # STEP 3: FACE MATCH
     # ----------------------------
-    success, dist = match_face(
-        rgb, pickle.loads(candidate.face_encoding)
-    )
+    try:
+        success, dist = match_face(rgb, pickle.loads(candidate.face_encoding))
+        if dist is None:
+            success = False
+            dist = 0.0
+    except Exception:
+        success = False
+        dist = 0.0
 
     return JsonResponse({
-        'message': '✅ Liveness + Face Verified',
-        'liveness': True,
-        'face_match': success,
-        'distance': round(float(dist), 4),
-        'state': state
+        'step': 'face',
+        'message': '✅ Face + Liveness Verified' if success else '❌ Face Mismatch',
+        'face_match': bool(success),
+        'distance': float(dist),
+        'state': convert_state(state)
     })
