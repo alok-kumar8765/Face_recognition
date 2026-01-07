@@ -1,7 +1,7 @@
 from django.urls import path
 
 # legacy
-from exam.views.legacy import exam_login, verify_face
+from exam.views.legacy import exam_login, verify_face, report_bug
 
 from exam.views.face_verify import face_only_verify
 from exam.views.liveness_blink import blink_only_verify
@@ -14,4 +14,7 @@ urlpatterns = [
     path('face/', face_only_verify, name='face_only_verify'),
     path('liveness/', blink_only_verify, name='liveness_only'),
     path('secure/', face_with_liveness, name='face_with_liveness'),
+   
+    path('report-bug/', report_bug, name='report_bug'),
+
 ]

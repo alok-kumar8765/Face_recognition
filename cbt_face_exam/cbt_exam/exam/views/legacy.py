@@ -1,6 +1,8 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from exam.forms import BugReportForm
+from django.contrib import messages
 
 import base64
 import json
@@ -82,3 +84,18 @@ def verify_face(request):
             'message': '❌ Face Mismatch. Access Denied',
             'distance': round(float(distance), 4)
         })
+
+def report_bug(request):
+    if request.method == 'POST':
+        form = BugReportForm(request.POST, request.FILES)
+        if form.is_valid():
+            bug = form.save(commit=False)
+            bug.user = request.user
+            bug.save()
+            messages.success(request, "Bug reported successfully!")
+            return redirect('report_bug')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = BugReportForm()
+    return render(request, 'exam/report_bug.html', {'form': form})
